@@ -54,6 +54,10 @@ msgstr "Specify price or terms of exchange"
 msgid "bot.send_photo"
 msgstr "Send photo"
 
+#: main.py
+msgid "bot.caption_too_long"
+msgstr "The full photo caption, including the price and contact, can contain up to 1024 characters. Please send a shorter description."
+
 #: main.py:126 main.py:148
 #, python-brace-format
 msgid "bot.item_sale{item_name}-{item_price}-{username}"

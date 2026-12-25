@@ -1,5 +1,6 @@
 import os
 from asyncio import gather
+from io import BytesIO
 from pathlib import Path
 
 import aiogram
@@ -10,6 +11,7 @@ from aiogram.dispatcher import FSMContext
 from aiogram.dispatcher.filters import CommandStart
 from aiogram.dispatcher.filters.state import StatesGroup, State
 from aiogram.types.callback_query import CallbackQuery
+from aiogram.utils.exceptions import BadRequest
 from dotenv import load_dotenv
 
 from models import User, Message
@@ -38,6 +40,7 @@ dp = aiogram.Dispatcher(bot, storage=MemoryStorage())
 BASE_DIR = Path(__file__).parent
 LOCALES_DIR = BASE_DIR / "locales"
 BOT_LANGUAGE = os.environ.get("BOT_LANGUAGE")
+PHOTO_CAPTION_LIMIT = 1024
 
 i18n = I18nMiddleware("bot", LOCALES_DIR, default="en")
 dp.middleware.setup(i18n)
@@ -152,6 +155,14 @@ async def enter_price(message: aiogram.types.Message, state: FSMContext):
     )
 
 
+async def request_shorter_listing(message: types.Message, state: FSMContext):
+    await state.set_state(SellItem.waiting_description.state)
+    await message.reply(
+        i18n.gettext("bot.caption_too_long", locale=BOT_LANGUAGE),
+        reply_markup=sell_keyboard,
+    )
+
+
 async def publish_post(message: aiogram.types.Message, state: FSMContext):
     """Publishing a post in the channel and sending a notification to the user"""
     # get data and reset state
@@ -174,12 +185,23 @@ async def publish_post(message: aiogram.types.Message, state: FSMContext):
         username=username,
     )
 
-    # Send listing to moderation
-    data = await bot.send_photo(
-        chat_id=int(os.environ["MODERATOR_CHAT_ID"]),
-        photo=aiogram.types.InputFile("item_photo.jpg"),
-        caption=caption,
-    )
+    if len(caption) > PHOTO_CAPTION_LIMIT:
+        return await request_shorter_listing(message, state)
+
+    # Keep the same photo for moderation and the pending record across the await.
+    photo_bytes = Path("item_photo.jpg").read_bytes()
+    try:
+        data = await bot.send_photo(
+            chat_id=int(os.environ["MODERATOR_CHAT_ID"]),
+            photo=aiogram.types.InputFile(BytesIO(photo_bytes), filename="item_photo.jpg"),
+            caption=caption,
+        )
+    except BadRequest as exc:
+        if "message caption is too long" not in str(exc).lower():
+            raise
+        return await request_shorter_listing(message, state)
+
+    await create_message_instance(message=message, content=photo_bytes, status="pending")
     await gather(
         bot.edit_message_reply_markup(
             chat_id=data.chat.id, message_id=data.message_id, reply_markup=moderator_inline_keyboard
@@ -205,15 +227,7 @@ async def enter_photo_as_document(message: aiogram.types.Message, state: FSMCont
             reply_markup=sell_keyboard,
         )
     await document.download(destination_file="item_photo.jpg")
-    await gather(
-        register_publication_into_db("item_photo.jpg", message), publish_post(message, state)
-    )
-
-
-async def register_publication_into_db(destination, message):
-    with open(destination, "rb") as file:
-        binary_data = file.read()
-    await create_message_instance(message=message, content=binary_data, status="pending")
+    await publish_post(message, state)
 
 
 @dp.message_handler(
@@ -223,8 +237,7 @@ async def enter_photo(message: aiogram.types.Message, state: FSMContext):
     # get photo
     photo = message.photo[-1]
     await photo.download(destination_file="item_photo.jpg")
-    await register_publication_into_db("item_photo.jpg", message)
-    await gather(publish_post(message, state))
+    await publish_post(message, state)
 
 
 @dp.callback_query_handler(lambda query: query.data[:7] == "cancel ")
@@ -251,6 +264,18 @@ async def cancel_sell(query: CallbackQuery):
             message_id=query.message.message_id,
             reply_markup=empty_inline_keyboard,
         ),
+    )
+
+
+async def notify_seller(seller_userid, caption, reply_markup=None):
+    # The added approval or rejection text can push a valid listing over the photo limit.
+    if len(caption) > PHOTO_CAPTION_LIMIT:
+        return await bot.send_message(seller_userid, caption, reply_markup=reply_markup)
+    return await bot.send_photo(
+        chat_id=seller_userid,
+        photo=types.InputFile("item_photo.jpg"),
+        caption=caption,
+        reply_markup=reply_markup,
     )
 
 
@@ -282,9 +307,8 @@ async def moderator_callback(query: CallbackQuery):
 
             await gather(
                 # Sending item to the user
-                bot.send_photo(
-                    chat_id=seller_userid,
-                    photo=types.InputFile("item_photo.jpg"),
+                notify_seller(
+                    seller_userid,
                     caption=i18n.gettext(
                         "bot.listing_approved{listing}", locale=BOT_LANGUAGE
                     ).format(listing=query.message.caption),
@@ -302,9 +326,8 @@ async def moderator_callback(query: CallbackQuery):
             await gather(
                 query.answer(i18n.gettext("bot.declined_successfully")),
                 # Notify user that listing was declined
-                bot.send_photo(
-                    chat_id=seller_userid,
-                    photo=types.InputFile("item_photo.jpg"),
+                notify_seller(
+                    seller_userid,
                     caption=i18n.gettext(
                         "bot.listing_declined{listing}", locale=BOT_LANGUAGE
                     ).format(listing=query.message.caption),

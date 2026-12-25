@@ -53,6 +53,10 @@ msgstr "मूल्य या विनिमय की शर्तें ब�
 msgid "bot.send_photo"
 msgstr "फोटो भेजें"
 
+#: main.py
+msgid "bot.caption_too_long"
+msgstr "फ़ोटो के कैप्शन में कीमत और संपर्क विवरण सहित अधिकतम 1024 अक्षर हो सकते हैं। कृपया छोटा विवरण भेजें।"
+
 #: main.py:126 main.py:148
 #, python-brace-format
 msgid "bot.item_sale{item_name}-{item_price}-{username}"

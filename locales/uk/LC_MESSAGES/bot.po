@@ -53,6 +53,10 @@ msgstr "Зазнач ціну або умови обміну"
 msgid "bot.send_photo"
 msgstr "Відправ фото"
 
+#: main.py
+msgid "bot.caption_too_long"
+msgstr "Підпис до фото разом із ціною та контактними даними може містити до 1024 символів. Надішліть коротший опис."
+
 #: main.py:126 main.py:148
 #, python-brace-format
 msgid "bot.item_sale{item_name}-{item_price}-{username}"

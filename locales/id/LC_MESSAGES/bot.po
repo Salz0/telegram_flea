@@ -53,6 +53,10 @@ msgstr "Tentukan harga atau syarat pertukaran"
 msgid "bot.send_photo"
 msgstr "Kirim foto"
 
+#: main.py
+msgid "bot.caption_too_long"
+msgstr "Keterangan foto, termasuk harga dan kontak, maksimal 1024 karakter. Kirim deskripsi yang lebih singkat."
+
 #: main.py:126 main.py:148
 #, python-brace-format
 msgid "bot.item_sale{item_name}-{item_price}-{username}"

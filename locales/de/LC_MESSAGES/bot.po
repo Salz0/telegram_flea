@@ -54,6 +54,10 @@ msgstr "Gib den Preis oder Tauschbedingungen an"
 msgid "bot.send_photo"
 msgstr "Sende ein Foto"
 
+#: main.py
+msgid "bot.caption_too_long"
+msgstr "Die Bildunterschrift darf einschließlich Preis und Kontakt maximal 1024 Zeichen enthalten. Bitte sende eine kürzere Beschreibung."
+
 #: main.py:126 main.py:148
 #, python-brace-format
 msgid "bot.item_sale{item_name}-{item_price}-{username}"

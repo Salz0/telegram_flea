@@ -53,6 +53,10 @@ msgstr "Specifica il prezzo o le condizioni per lo scambio"
 msgid "bot.send_photo"
 msgstr "Invia una foto"
 
+#: main.py
+msgid "bot.caption_too_long"
+msgstr "La didascalia della foto può contenere al massimo 1024 caratteri, inclusi prezzo e contatto. Invia una descrizione più breve."
+
 #: main.py:126 main.py:148
 #, python-brace-format
 msgid "bot.item_sale{item_name}-{item_price}-{username}"
